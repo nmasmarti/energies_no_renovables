@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encén la ciutat</title>
+<meta name="claude:search" content="Joc educatiu interactiu en català per estudiar els recursos energètics i les centrals tèrmiques i nuclears a 1r de Batxillerat. L’alumne supera set missions de preguntes (test, cert o fals, càlculs, ordenar, relacionar i classificar) i un repte final per il·luminar una ciutat nocturna. Té punts d’experiència, ratxes, vides, estrelles, insígnies i un formulari de consulta. Semblant a un quiz gamificat o a un joc de preguntes per nivells.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Nunito+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: joc nocturn i animat, però clar per estudiar.
+   IDEA: una ciutat a les fosques; cada missió superada encén els llums d’un barri.
+   PICTURE: skyline SVG on les finestres s’encenen segons les estrelles guanyades.
+   COLOUR and TYPE: nit violeta fosca, groc de voltatge, taronja de calor; Chakra Petch (panell de control) + Nunito Sans.
+   LAYOUT: capçalera amb jugador, ciutat a tota amplada, missions en graella; el joc ocupa el mateix espai. */
+:root{color-scheme:dark;--bg:#14111f;--p1:#1e1930;--p2:#2a2342;--line:#3a3158;--ink:#f4efe6;--mute:#b9b0cf;--volt:#ffd23f;--heat:#ff7a4d;--ok:#4fe0a0;--bad:#ff5c7a;--win:#2b2442}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num-f{font-family:"Chakra Petch",system-ui,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--volt);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+.hidden{display:none!important}
+.btn{min-height:44px;padding:10px 18px;border-radius:12px;border:2px solid var(--line);background:var(--p2);font-weight:800}
+.btn:hover{border-color:var(--volt)}
+.btn.main{background:var(--volt);color:#1b1500;border-color:var(--volt)}
+.btn.main:disabled{opacity:.4;cursor:not-allowed}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center;justify-content:space-between;padding-top:22px;padding-bottom:14px}
+.top h1{font-size:clamp(32px,5vw,52px);letter-spacing:.5px}
+.top h1 b{color:var(--volt)}
+.top p{margin:4px 0 0;color:var(--mute)}
+.player{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.chip{display:flex;flex-direction:column;padding:8px 14px;border-radius:12px;background:var(--p1);border:1px solid var(--line);min-width:96px}
+.chip small{color:var(--mute);font-size:13px}
+.chip span{font-family:"Chakra Petch";font-weight:700;font-size:20px}
+.chip input{background:transparent;border:0;color:var(--ink);font:700 16px "Nunito Sans";width:150px;padding:0}
+.icon-btn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--p1);display:grid;place-items:center}
+.icon-btn svg{width:22px;height:22px}
+.xpbar{height:6px;border-radius:6px;background:var(--p2);margin-top:4px;overflow:hidden}
+.xpbar i{display:block;height:100%;background:linear-gradient(90deg,var(--heat),var(--volt));width:0;transition:width .6s}
+</style>
+<header class="wrap top">
+  <div>
+    <h1>Encén la <b>ciutat</b></h1>
+    <p>Recursos energètics · Centrals tèrmiques i nuclears · 1r de Batxillerat</p>
+  </div>
+  <div class="player">
+    <label class="chip"><small>Nom</small><input id="pname" maxlength="24" placeholder="Escriu el teu nom" autocomplete="off"></label>
+    <div class="chip" style="min-width:170px"><small id="rank">Aprenent d’energia</small><span id="xp">0 XP</span><div class="xpbar"><i id="xpfill"></i></div></div>
+    <div class="chip"><small>Estrelles</small><span id="stars">0/21</span></div>
+    <div class="chip"><small>Millor ratxa</small><span id="bstreak">0</span></div>
+    <button class="icon-btn" id="sound" aria-label="Activa o desactiva el so" title="So"></button>
+    <button class="icon-btn" id="openF" aria-label="Obre el formulari" title="Formulari"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3h11l3 3v15H5z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg></button>
+  </div>
+</header>
+
+<style>
+.city{position:relative;border-radius:22px;overflow:hidden;border:1px solid var(--line);background:#0d0b16}
+.city svg{display:block;width:100%;height:auto}
+.city .win{transition:fill .8s,opacity .8s}
+.city-cap{position:absolute;left:20px;top:16px;max-width:min(460px,70%);background:rgba(20,17,31,.72);backdrop-filter:blur(4px);padding:12px 16px;border-radius:14px;border:1px solid var(--line)}
+.city-cap h2{font-size:22px}
+.city-cap p{margin:4px 0 0;color:var(--mute);font-size:15px}
+@media(max-width:600px){.city-cap{position:static;max-width:none;border-radius:0;border:0;border-bottom:1px solid var(--line)}}
+@keyframes blink{50%{opacity:.15}}
+.beacon{animation:blink 1.6s infinite}
+</style>
+<section id="home" class="wrap">
+  <div class="city" id="city">
+    <div class="city-cap"><h2 id="capT">La ciutat és a les fosques</h2><p id="capP">Supera missions per encendre cada barri. Amb 3 estrelles, el barri brilla del tot.</p></div>
+    <svg id="sky" viewBox="0 0 1200 380" role="img" aria-label="Ciutat de nit amb les finestres enceses segons el progrés"></svg>
+  </div>
+
+<style>
+.sec-h{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px;margin:34px 0 14px}
+.sec-h h2{font-size:28px}
+.sec-h p{margin:0;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:14px}
+.card{position:relative;text-align:left;background:var(--p1);border:1px solid var(--line);border-radius:18px;padding:18px 18px 16px;display:flex;flex-direction:column;gap:8px;transition:transform .15s,border-color .15s}
+.card:hover{transform:translateY(-3px);border-color:var(--c,var(--volt))}
+.card .tag{font:600 13px "Chakra Petch";color:var(--c,var(--volt))}
+.card h3{font-size:21px}
+.card p{margin:0;color:var(--mute);font-size:15px}
+.card .lights{display:flex;gap:6px;margin-top:auto;padding-top:6px}
+.card .lights i{width:22px;height:16px;border-radius:3px;background:var(--win);border:1px solid var(--line)}
+.card .lights i.on{background:var(--volt);border-color:var(--volt);box-shadow:0 0 12px rgba(255,210,63,.6)}
+.card.boss{background:linear-gradient(135deg,#3a1d2c,#24183a);border-color:#6a3550;--c:var(--heat)}
+.card.locked{opacity:.55}
+.card .lock{font-size:14px;color:var(--heat);font-weight:700}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:12px}
+.badge{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:14px;background:var(--p1);border:1px solid var(--line);opacity:.45}
+.badge.got{opacity:1;border-color:var(--volt)}
+.badge svg{flex:none;width:42px;height:42px}
+.badge b{display:block;font-size:15px}
+.badge small{color:var(--mute);font-size:13px;line-height:1.3;display:block}
+.foot{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin:40px 0 30px;color:var(--mute);font-size:14px}
+</style>
+  <div class="sec-h"><h2>Missions</h2><p>8 preguntes per missió · 3 vides · cada error apaga una estrella</p></div>
+  <div class="grid" id="levels"></div>
+
+  <div class="sec-h"><h2>Insígnies</h2><p id="bcount"></p></div>
+  <div class="badges" id="badges"></div>
+
+  <div class="foot"><span>El progrés es desa en aquest navegador.</span><button class="btn" id="reset">Esborra el progrés</button></div>
+</section>
+
+<style>
+.game{max-width:880px;margin:0 auto;padding:6px max(4vw,16px) 40px}
+.hud{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.hud h2{font-size:22px}
+.hud .meta{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.hearts{display:flex;gap:4px}
+.hearts svg{width:24px;height:24px}
+.pill{padding:4px 12px;border-radius:999px;background:var(--p2);font:700 15px "Chakra Petch";white-space:nowrap}
+.pill.hot{background:var(--heat);color:#200a00}
+.prog{height:10px;border-radius:10px;background:var(--p2);overflow:hidden;margin-bottom:18px}
+.prog i{display:block;height:100%;background:var(--volt);transition:width .4s}
+.bossbar{margin:-6px 0 18px;display:flex;align-items:center;gap:10px;font:600 14px "Chakra Petch";color:var(--heat)}
+.bossbar div{flex:1;height:14px;border-radius:10px;background:#3a1d2c;overflow:hidden;border:1px solid #6a3550}
+.bossbar i{display:block;height:100%;background:linear-gradient(90deg,#ff5c7a,var(--heat));transition:width .5s}
+.timer{height:4px;background:var(--p2);border-radius:4px;overflow:hidden;margin:-12px 0 16px}
+.timer i{display:block;height:100%;background:var(--heat);width:100%}
+.qcard{background:var(--p1);border:1px solid var(--line);border-radius:20px;padding:clamp(18px,3vw,30px)}
+.qtype{font:600 13px "Chakra Petch";color:var(--volt);margin-bottom:8px}
+.qtext{font-size:clamp(19px,2.4vw,23px);font-weight:700;line-height:1.35;margin:0 0 18px}
+.opts{display:grid;gap:10px}
+.opt{text-align:left;min-height:52px;padding:12px 16px;border-radius:14px;border:2px solid var(--line);background:var(--p2);font-weight:600;display:flex;gap:12px;align-items:center}
+.opt kbd{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--bg);font:700 14px "Chakra Petch";color:var(--mute)}
+.opt:hover:not(:disabled){border-color:var(--volt)}
+.opt.sel{border-color:var(--volt);background:#3a3050}
+.opt.ok{border-color:var(--ok);background:rgba(79,224,160,.14)}
+.opt.ko{border-color:var(--bad);background:rgba(255,92,122,.14)}
+.opt:disabled{cursor:default}
+.tf{grid-template-columns:1fr 1fr}
+.numrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.numrow input{flex:1 1 200px;min-height:52px;font:700 20px "Chakra Petch";padding:8px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.numrow .unit{font:700 18px "Chakra Petch";color:var(--mute)}
+.data{background:var(--bg);border-radius:12px;padding:10px 14px;margin:-6px 0 16px;color:var(--mute);font-size:15px}
+.zone-l{font:600 13px "Chakra Petch";color:var(--mute);margin:12px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;min-height:52px;padding:8px;border-radius:14px;border:2px dashed var(--line)}
+.ch{min-height:44px;padding:8px 14px;border-radius:12px;border:2px solid var(--line);background:var(--p2);font-weight:700;font-size:15px}
+.ch.sel{border-color:var(--volt);box-shadow:0 0 0 3px rgba(255,210,63,.25)}
+.ch.ok{border-color:var(--ok)}.ch.ko{border-color:var(--bad)}
+.ordl{list-style:none;margin:0;padding:8px;border-radius:14px;border:2px dashed var(--line);min-height:60px;display:grid;gap:8px;counter-reset:o}
+.ordl li button{width:100%;text-align:left;display:flex;gap:10px;align-items:center}
+.ordl li button::before{counter-increment:o;content:counter(o);flex:none;width:26px;height:26px;border-radius:8px;background:var(--volt);color:#1b1500;display:grid;place-items:center;font:700 14px "Chakra Petch"}
+.buckets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin-top:12px}
+.bucket{border-radius:14px;border:2px solid var(--line);background:var(--bg);padding:10px;min-height:110px;text-align:left;display:flex;flex-direction:column;gap:8px}
+.bucket.armed{border-color:var(--volt)}
+.bucket h4{margin:0;font:700 16px "Chakra Petch";color:var(--volt)}
+.bucket .chips{border:0;padding:0;min-height:0}
+.match{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.match .col{display:grid;gap:8px;align-content:start}
+.match .ch{text-align:left;width:100%;position:relative;padding-left:40px}
+.match .ch i{position:absolute;left:10px;top:50%;translate:0 -50%;width:22px;height:22px;border-radius:7px;background:var(--bg);font:700 13px/22px "Chakra Petch";text-align:center;font-style:normal}
+@media(max-width:560px){.match{grid-template-columns:1fr}.tf{grid-template-columns:1fr}}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;align-items:center}
+.fb{margin-top:18px;padding:16px 18px;border-radius:16px;border:2px solid;display:none}
+.fb.show{display:block;animation:pop .25s}
+.fb.ok{border-color:var(--ok);background:rgba(79,224,160,.08)}
+.fb.ko{border-color:var(--bad);background:rgba(255,92,122,.08)}
+.fb h3{font-size:20px;margin-bottom:6px}
+.fb.ok h3{color:var(--ok)}.fb.ko h3{color:var(--bad)}
+.fb p{margin:6px 0 0}
+.fb .sol{font-weight:700}
+@keyframes pop{from{transform:scale(.97);opacity:0}}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.shake{animation:shake .3s}
+.end{text-align:center;padding:30px 10px}
+.end h2{font-size:clamp(30px,5vw,44px);margin:8px 0}
+.end .bigstars{display:flex;justify-content:center;gap:10px;margin:14px 0}
+.end .bigstars svg{width:64px;height:64px}
+.end p{color:var(--mute);max-width:520px;margin:6px auto}
+.end .new{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:16px 0}
+.end .actions{justify-content:center}
+</style>
+<section id="game" class="game hidden" aria-live="polite">
+  <div class="hud">
+    <h2 id="gTitle"></h2>
+    <div class="meta">
+      <div class="hearts" id="hearts" aria-label="Vides"></div>
+      <span class="pill" id="gStreak">Ratxa 0</span>
+      <span class="pill" id="gScore">0 XP</span>
+      <button class="btn" id="quit">Surt</button>
+    </div>
+  </div>
+  <div class="prog"><i id="gProg"></i></div>
+  <div class="bossbar hidden" id="bossbar">Apagada <div><i id="bossHP"></i></div></div>
+  <div class="timer hidden" id="timerBox"><i id="timerBar"></i></div>
+  <div id="stage"></div>
+</section>
+
+<style>
+.drawer{position:fixed;inset:0;background:rgba(5,4,10,.6);display:flex;justify-content:flex-end;z-index:20}
+.drawer .panel{width:min(480px,100%);height:100%;overflow:auto;background:var(--p1);border-left:1px solid var(--line);padding:22px}
+.drawer h2{font-size:26px;margin-bottom:12px}
+.drawer h3{font-size:17px;color:var(--volt);margin:18px 0 8px}
+.fr{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.fr b{font-family:"Chakra Petch";white-space:nowrap}
+.fr span{color:var(--mute);text-align:right}
+.modal{position:fixed;inset:0;background:rgba(5,4,10,.7);display:grid;place-items:center;z-index:30;padding:16px}
+.modal .panel{background:var(--p1);border:1px solid var(--line);border-radius:18px;padding:22px;max-width:420px}
+.modal p{margin:8px 0 16px;color:var(--mute)}
+canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:40;width:100%;height:100%}
+</style>
+<div class="drawer hidden" id="drawer" role="dialog" aria-label="Formulari">
+  <div class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center"><h2>Formulari</h2><button class="btn" id="closeF">Tanca</button></div>
+    <h3>Energia tèrmica</h3>
+    <div class="fr"><b>Qc = Pc · q</b><span>Energia de la combustió</span></div>
+    <div class="fr"><b>Qu = ce · m · Δt</b><span>Energia útil per escalfar</span></div>
+    <div class="fr"><b>η = Qu / Qc</b><span>Rendiment (0–1)</span></div>
+    <div class="fr"><b>Pc = Pc(CN) · (P/P<sub>CN</sub>) · (T<sub>CN</sub>/T)</b><span>Gas fora de CN</span></div>
+    <h3>Energia nuclear</h3>
+    <div class="fr"><b>N = A − Z</b><span>Neutrons d’un nucli</span></div>
+    <div class="fr"><b>E = m · c²</b><span>c = 3·10⁸ m/s</span></div>
+    <h3>Centrals</h3>
+    <div class="fr"><b>P consumida = P útil / η</b><span>Potència del combustible</span></div>
+    <div class="fr"><b>Convencional ≈ 35 %</b><span>Cicle combinat fins al 60 % · Cogeneració fins al 90 %</span></div>
+    <h3>Equivalències</h3>
+    <div class="fr"><b>1 kcal = 4,18 kJ</b><span>1 MJ = 1.000 kJ</span></div>
+    <div class="fr"><b>1 atm = 101.300 Pa</b><span>CN: 0 °C (273 K) i 1 atm</span></div>
+    <div class="fr"><b>T (K) = t (°C) + 273</b><span>Temperatura absoluta</span></div>
+    <div class="fr"><b>1 L d’aigua = 1 kg</b><span>ce aigua = 4,18 kJ/(kg·°C)</span></div>
+    <div class="fr"><b>1 barril = 159 L</b><span>1 t de petroli ≈ 7–8 barrils</span></div>
+    <div class="fr"><b>1 tep ≈ 41,9 GJ</b><span>≈ 10⁷ kcal</span></div>
+    <h3>Poders calorífics (MJ/kg)</h3>
+    <div class="fr"><b>Hidrogen 142</b><span>Propà 51 · Butà 49 · Benzina 49</span></div>
+    <div class="fr"><b>Querosè 46 · Gasoil 44</b><span>Gas natural 42 · Fuel 43–45</span></div>
+    <div class="fr"><b>Antracita 34–35</b><span>Coc 29–33 · Lignit 28–29 · Llenya 18–19</span></div>
+  </div>
+</div>
+<div class="modal hidden" id="modal"><div class="panel"><h2 id="mT" style="font-size:22px"></h2><p id="mP"></p><div class="actions" style="margin:0"><button class="btn main" id="mOk"></button><button class="btn" id="mNo">Cancel·la</button></div></div></div>
+<canvas id="fx"></canvas>
+
+<script>
+{
+/* ================= BANC DE PREGUNTES ================= */
+const LV=[
+{id:"fonts",n:"Fonts d’energia",d:"Barri del Sol",s:"Classificació i evolució de les fonts",c:"#ffd23f",q:[
+{t:"mc",q:"Què és una font d’energia?",o:["Un recurs natural del qual es pot obtenir energia per produir calor, llum i potència","Qualsevol màquina que genera electricitat","Només els combustibles fòssils","L’energia que arriba als endolls de casa"],e:"Les fonts d’energia són els recursos naturals dels quals podem obtenir energia per produir calor, llum i potència."},
+{t:"cls",q:"Classifica cada font segons la seva naturalesa.",cats:["Primària","Secundària"],items:[["Carbó",0],["Sol",0],["Vent",0],["Petroli",0],["Electricitat",1],["Benzina",1],["Coc",1]],e:"Les primàries es troben a la natura i s’aprofiten directament; les secundàries s’obtenen transformant una primària (electricitat, benzina, coc…)."},
+{t:"cls",q:"Classifica cada font segons les seves reserves.",cats:["Renovable","No renovable"],items:[["Solar",0],["Eòlica",0],["Geotèrmica",0],["Biomassa",0],["Mareomotriu",0],["Residus sòlids urbans",0],["Carbó",1],["Gas natural",1],["Energia nuclear",1],["Petroli",1]],e:"Renovables: reserves il·limitades o que es regeneren. No renovables: reserves limitades que s’esgoten en utilitzar-les."},
+{t:"mc",q:"Quina d’aquestes fonts és NO convencional?",o:["Eòlica","Hidràulica","Nuclear","Petroli"],e:"Les convencionals són les d’ús majoritari: fòssils, nuclear i hidràulica. La solar i l’eòlica encara tenen una implantació menor."},
+{t:"ord",q:"Ordena cronològicament les fonts que han dominat cada època.",items:["Foc, aigua i vent","Carbó (Revolució Industrial)","Petroli, gas i nuclear (segle XX)","Recursos renovables (avui)"],e:"Primer les fonts tradicionals, el carbó amb la Revolució Industrial, el petroli, el gas i la nuclear al segle XX, i avui tornen a guanyar pes les renovables."},
+{t:"tf",q:"El consum mundial d’energia primària es dispara sobretot a partir de 1950, i la major part de l’augment prové dels combustibles fòssils.",a:true,e:"Cert: el gran augment comença cap al 1950 i es deu sobretot al petroli, el carbó i el gas natural."},
+{t:"tf",q:"L’electricitat és una font d’energia primària.",a:false,e:"Fals: l’electricitat és secundària, perquè s’obté transformant una font primària."},
+{t:"mc",q:"Una font renovable és aquella que…",o:["té reserves il·limitades o que es regeneren","és la més barata del mercat","no produeix cap impacte ambiental","s’obté transformant una altra font"],e:"El criteri és el de les reserves: il·limitades o que es regeneren."},
+{t:"tf",q:"L’energia nuclear és una font no renovable.",a:true,e:"Cert: l’urani té reserves limitades (unes 90 anys al ritme actual)."},
+{t:"match",q:"Relaciona cada criteri amb la seva classificació.",pairs:[["Naturalesa","Primàries / Secundàries"],["Reserves","Renovables / No renovables"],["Grau d’utilització","Convencionals / No convencionals"]],e:"Són les tres maneres de classificar les fonts d’energia."},
+{t:"mc",q:"Quina font va moure màquines i fàbriques durant la Revolució Industrial?",o:["Carbó","Petroli","Gas natural","Urani"],e:"El carbó va ser la font de la Revolució Industrial."},
+{t:"mc",q:"Quina d’aquestes és una font secundària?",o:["Coc","Antracita","Vent","Gas natural"],e:"El coc s’obté transformant carbó a la coqueria: és secundari."}
+]},
+{id:"calc",n:"Combustió i càlcul",d:"Barri de les Calderes",s:"Poder calorífic, calor específica i rendiment",c:"#ff7a4d",q:[
+{t:"mc",q:"La combustió és la reacció d’un combustible amb…",o:["l’oxigen","el nitrogen","l’hidrogen","el diòxid de carboni"],e:"Combustible + oxigen → combustió → energia tèrmica (i sovint llum)."},
+{t:"cls",q:"Classifica cada combustible pel seu estat.",cats:["Sòlid","Líquid","Gasós"],items:[["Antracita",0],["Llenya",0],["Lignit",0],["Querosè",1],["Etanol",1],["Gasoil",1],["Metà",2],["Propà",2],["Butà",2]],e:"Sòlids: carbons i llenya. Líquids: derivats del petroli i alcohols. Gasosos: gas natural (metà) i GLP (butà i propà)."},
+{t:"mc",q:"En quines unitats s’expressa el poder calorífic d’un gas?",o:["MJ/m³ (o kcal/m³)","MJ/kg","kJ/(kg·°C)","kW"],e:"Sòlids i líquids: per unitat de massa (MJ/kg). Gasos: per unitat de volum (MJ/m³)."},
+{t:"mc",q:"Quin combustible té el poder calorífic més alt per kg?",o:["Hidrogen","Gas propà","Benzina","Antracita"],e:"Hidrogen 142 MJ/kg, molt per sobre del propà (51), la benzina (49) o l’antracita (34–35)."},
+{t:"num",q:"Quanta energia s’allibera en cremar 5 kg d’antracita (Pc = 34 MJ/kg)?",a:170,u:"MJ",h:"Qc = Pc · q",e:"Qc = 34 MJ/kg · 5 kg = 170 MJ."},
+{t:"num",q:"Quanta energia cal per escalfar 10 L d’aigua de 20 °C a 80 °C?",data:"ce aigua = 4,18 kJ/(kg·°C) · 1 L = 1 kg",a:2508,u:"kJ",h:"Qu = ce · m · Δt, amb Δt = 80 − 20",e:"Qu = 4,18 · 10 · 60 = 2.508 kJ."},
+{t:"num",q:"La combustió d’una caldera dona 20.900 kJ i l’aigua n’absorbeix 15.675 kJ. Quin és el rendiment?",a:75,u:"%",h:"η = Qu / Qc (multiplica per 100)",e:"η = 15.675 / 20.900 = 0,75 → 75 %."},
+{t:"num",q:"Volem escalfar 200 L d’aigua de 15 °C a 60 °C amb una caldera de gasoil de rendiment 80 %. Quina massa de gasoil cal?",data:"Pc gasoil = 44.000 kJ/kg · ce aigua = 4,18 kJ/(kg·°C)",a:1.069,tol:.03,u:"kg",h:"Qu = ce·m·Δt → Qc = Qu/η → q = Qc/Pc",e:"Qu = 4,18 · 200 · 45 = 37.620 kJ · Qc = 37.620 / 0,8 = 47.025 kJ · q = 47.025 / 44.000 ≈ 1,07 kg."},
+{t:"num",q:"Una caldera consumeix 0,5 m³ de gas natural per escalfar 80 L d’aigua de 20 °C a 70 °C. Quin és el seu rendiment?",data:"Pc gas natural = 46.000 kJ/m³ · ce aigua = 4,18 kJ/(kg·°C)",a:72.7,u:"%",h:"Calcula Qu i Qc i divideix",e:"Qu = 4,18 · 80 · 50 = 16.720 kJ · Qc = 0,5 · 46.000 = 23.000 kJ · η = 0,727 → 72,7 %."},
+{t:"num",q:"Quin volum de gas natural ha de consumir una caldera de rendiment 75 % per escalfar 75 L d’aigua de 25 °C a 75 °C?",data:"Pc gas natural = 46.000 kJ/m³ · ce aigua = 4,18 kJ/(kg·°C)",a:.454,u:"m³",h:"Qu → Qc = Qu/η → q = Qc/Pc",e:"Qu = 15.675 kJ · Qc = 20.900 kJ · q = 20.900 / 46.000 ≈ 0,454 m³ (uns 454 L)."},
+{t:"tf",q:"El rendiment d’un cremador pot ser superior a 1 (més del 100 %).",a:false,e:"Fals: no tota l’energia arriba a la substància (fums, parets…). El rendiment sempre és entre 0 i 1."},
+{t:"mc",q:"Què és la calor específica (ce)?",o:["La calor necessària per elevar 1 °C la temperatura d’1 kg de substància","L’energia que desprèn 1 kg de combustible en cremar","La temperatura màxima d’una flama","La fracció de l’energia que s’aprofita"],e:"Com més gran és la ce, més energia cal per escalfar la substància. Aigua: 4,18 kJ/(kg·°C)."},
+{t:"match",q:"Relaciona cada fórmula amb el que calcula.",pairs:[["Qc = Pc · q","Energia de la combustió"],["Qu = ce · m · Δt","Energia útil per escalfar"],["η = Qu / Qc","Rendiment"],["Qc = Qu / η","Energia que ha de donar el combustible"]],e:"Aquestes quatre fórmules resolen tots els problemes de calderes."}
+]},
+{id:"fossils",n:"Carbó, petroli i gas",d:"Port del Petroli",s:"Origen, refinatge, reserves i Pc dels gasos",c:"#e0a05a",q:[
+{t:"ord",q:"Ordena les varietats de carbó de menys a més contingut en carboni.",items:["Torba","Lignit","Hulla","Antracita"],e:"Torba (<50 %), lignit (55–75 %), hulla (75–90 %), antracita (>90 %). Més antic → més carboni → més poder calorífic."},
+{t:"mc",q:"Com s’obté el carbó vegetal?",o:["Per piròlisi: combustió parcial de la llenya amb poc oxigen","Extraient-lo de mines a cel obert","Per destil·lació fraccionada del petroli","Comprimint torba a alta pressió"],e:"El carbó vegetal s’obté per piròlisi de la llenya."},
+{t:"tf",q:"Com més antic és un carbó, menys poder calorífic té.",a:false,e:"Fals: com més antic, més profund, més carboni i més poder calorífic."},
+{t:"mc",q:"Quina varietat de carbó és la més utilitzada?",o:["Hulla","Torba","Lignit","Antracita"],e:"La hulla és la varietat més utilitzada."},
+{t:"match",q:"Relaciona cada producte del refinatge amb el seu ús principal.",pairs:[["Gasos (butà, propà)","Ús domèstic"],["Benzina","Automòbils"],["Querosè","Avions"],["Gasoil","Camions i calefacció"],["Fuel","Vaixells i indústria"],["Residus","Asfalt, olis i parafines"]],e:"A la torre de destil·lació, els components més volàtils pugen més amunt."},
+{t:"match",q:"Relaciona cada procés de refinatge amb el que fa.",pairs:[["Destil·lació fraccionada","Separa components pel punt d’ebullició"],["Craqueig","Trenca molècules grans en més petites"],["Polimerització","Uneix molècules petites"],["Reformació","Millora la qualitat (octanatge)"]],e:"El craqueig permet obtenir més benzina a partir de molècules grans."},
+{t:"mc",q:"Quants litres té un barril de petroli?",o:["159 L","100 L","200 L","42 L"],e:"1 barril = 159 L; 1 tona de petroli ≈ 7–8 barrils."},
+{t:"mc",q:"Quin país té les reserves de cru més grans?",o:["Veneçuela","Aràbia Saudita","Estats Units","Rússia"],e:"Veneçuela (≈ 300,9 mil milions de barrils), seguida de l’Aràbia Saudita. Els EUA, en canvi, són el primer productor."},
+{t:"mc",q:"El gas natural està format bàsicament per…",o:["metà","butà","propà","hidrogen"],e:"Bàsicament metà, barrejat amb età, propà, butà…"},
+{t:"mc",q:"Per què es liqua el gas natural (GNL) per transportar-lo?",o:["Perquè ocupa molt menys volum","Perquè n’augmenta el poder calorífic per kg","Perquè deixa de ser inflamable","Perquè així s’elimina el sofre"],e:"Refredat, el gas natural liquat ocupa molt menys volum."},
+{t:"num",q:"El butà té un Pc de 120 MJ/m³ en condicions normals. Quin Pc té a 5 atm i 22 °C?",a:555.3,u:"MJ/m³",h:"Pc = Pc(CN) · (P/1 atm) · (273/T), T en kelvin",e:"Pc = 120 · 5 · (273/295) ≈ 555,3 MJ/m³."},
+{t:"num",q:"El gas natural té un Pc de 40 MJ/m³ en CN. Quin Pc té si se subministra a 2 atm i 20 °C?",a:74.5,u:"MJ/m³",h:"T = 20 + 273 = 293 K",e:"Pc = 40 · 2 · (273/293) ≈ 74,5 MJ/m³."},
+{t:"tf",q:"Si augmenta la temperatura d’un gas, el seu poder calorífic per m³ augmenta.",a:false,e:"Fals: el gas es dilata, en cap menys a cada m³ i el Pc disminueix. Més pressió, en canvi, l’augmenta."},
+{t:"mc",q:"Quin combustible fòssil té més anys de reserves estimades?",o:["Carbó (≈150 anys)","Gas natural","Petroli","Cap: tots tenen les mateixes"],e:"Carbó ≈ 150 anys; urani ≈ 90; gas natural i petroli ≈ 50."},
+{t:"mc",q:"Què s’obté del carbó a la coqueria?",o:["Coc, per a la siderúrgia","Querosè","Gas natural liquat","Urani enriquit"],e:"El coc va a la siderúrgia; també s’obté gas ciutat i productes químics."},
+{t:"mc",q:"Quins gasos formen la 3a família de gasos combustibles?",o:["Butà i propà (GLP)","Gas natural i aire propanat","Gas ciutat o manufacturat","Hidrogen i oxigen"],e:"3a família: GLP, 94–120 MJ/m³. La 1a és el gas ciutat i la 2a el gas natural."}
+]},
+{id:"nuclear",n:"Energia nuclear",d:"Barri de l’Àtom",s:"Àtom, radioactivitat, fissió i fusió",c:"#7ee0ff",q:[
+{t:"mc",q:"El nombre atòmic Z indica el nombre de…",o:["protons","neutrons","protons + neutrons","electrons de l’última capa"],e:"Z = protons. A (nombre màssic) = protons + neutrons."},
+{t:"num",q:"Quants neutrons té el nucli de l’urani-238 (Z = 92)?",a:238-92,tol:0,u:"neutrons",h:"N = A − Z",e:"N = 238 − 92 = 146 neutrons."},
+{t:"num",q:"Quants neutrons té l’urani-235 (Z = 92)?",a:143,tol:0,u:"neutrons",h:"N = A − Z",e:"N = 235 − 92 = 143 neutrons."},
+{t:"mc",q:"Dos isòtops d’un mateix element tenen…",o:["el mateix Z i diferent A","el mateix A i diferent Z","el mateix nombre de neutrons","diferent nombre de protons"],e:"Exemple: U-235 i U-238, tots dos amb Z = 92."},
+{t:"match",q:"Relaciona cada radiació amb la seva naturalesa.",pairs:[["Alfa (α)","Nuclis d’heli, càrrega positiva"],["Beta (β)","Electrons"],["Gamma (γ)","Ona electromagnètica sense massa ni càrrega"]],e:"Els raigs gamma són els més penetrants."},
+{t:"num",q:"Completa la reacció: U-235 + n → Ba-140 + Kr-? + 3 n. Quin és el nombre màssic del criptó?",a:93,tol:0,u:"",h:"Conservació d’A: 235 + 1 = 140 + ? + 3",e:"236 = 140 + 93 + 3 → Kr-93."},
+{t:"num",q:"A la mateixa reacció, el bari té Z = 56. Quin és el nombre atòmic del criptó?",a:36,tol:0,u:"",h:"Conservació de Z: 92 = 56 + ?",e:"92 = 56 + 36 → Z = 36."},
+{t:"mc",q:"Quina funció tenen les barres de control?",o:["Absorbir neutrons per regular la reacció en cadena","Frenar els neutrons","Emportar-se la calor del nucli","Aturar la radiació cap a l’exterior"],e:"Són de bor o cadmi. Si s’introdueixen més, la reacció s’alenteix o s’atura."},
+{t:"mc",q:"Quin és el combustible de la reacció de fusió H-2 + H-3 → He-4 + n?",o:["Deuteri i triti, isòtops de l’hidrogen","Urani-235","Plutoni-239","Heli-4"],e:"El deuteri s’obté de l’aigua del mar: combustible pràcticament inesgotable."},
+{t:"tf",q:"La fusió nuclear ja s’utilitza comercialment per produir electricitat.",a:false,e:"Fals: calen milions de graus. El projecte ITER (Cadarache, França) investiga com fer-la viable."},
+{t:"mc",q:"Què és un material fèrtil?",o:["Un material que es converteix en fissible, com l’U-238 → Pu-239","Un nucli que es fissiona fàcilment","Un residu de la fissió, com el bari","Un moderador, com el grafit"],e:"Dins del reactor, l’U-238 captura un neutró i es transforma en plutoni-239."},
+{t:"tf",q:"En tota reacció nuclear es conserven el nombre màssic (A) i el nombre atòmic (Z).",a:true,e:"Cert: per això es poden ajustar les reaccions sumant A i Z a cada costat."},
+{t:"mc",q:"Què és la massa crítica?",o:["La quantitat mínima d’urani perquè la reacció en cadena es mantingui sola","La massa que desapareix en la fissió","La massa màxima que admet un reactor","La massa d’un element combustible"],e:"Per sota de la massa crítica, la reacció en cadena s’apaga."},
+{t:"mc",q:"1 kg d’U-235 fissionat equival aproximadament a…",o:["2.500 t de carbó","25 t de carbó","250 kg de carbó","2,5 milions de t de carbó"],e:"1 kg d’U-235 ≈ 2.500 tones de carbó."},
+{t:"cls",q:"Classifica cada característica: fissió o fusió?",cats:["Fissió","Fusió"],items:[["Trenca un nucli pesant",0],["Urani-235",0],["Centrals nuclears actuals",0],["Uneix nuclis lleugers",1],["Reacció de les estrelles",1],["Deuteri + triti",1],["Calen milions de graus",1]],e:"Fissió: trencar nuclis pesants (ja s’explota). Fusió: unir nuclis lleugers (encara experimental)."},
+{t:"mc",q:"Quin percentatge d’U-235 té l’urani natural?",o:["0,7 %","3–4 %","50 %","99,3 %"],e:"Natural: 0,7 % d’U-235. Enriquit (per a reactors): 3–4 %."}
+]},
+{id:"termiques",n:"Centrals tèrmiques",d:"Polígon de la Turbina",s:"Components, cicle aigua–vapor i rendiments",c:"#ff9ec0",q:[
+{t:"ord",q:"Ordena les transformacions d’energia d’una central tèrmica.",items:["Química (combustible)","Tèrmica (caldera)","Cinètica (vapor)","Cinètica de rotació (turbina)","Elèctrica (alternador)"],e:"A cada transformació es perd energia, sobretot en forma de calor."},
+{t:"ord",q:"Ordena el recorregut de l’aigua en el circuit tancat aigua–vapor.",items:["Caldera","Turbina","Condensador","Bomba"],e:"La caldera fa vapor, la turbina gira, el condensador el torna aigua i la bomba la retorna a la caldera."},
+{t:"match",q:"Relaciona cada component amb la seva funció.",pairs:[["Caldera","L’aigua es converteix en vapor"],["Turbina","Gira empesa pel vapor"],["Alternador","Transforma el gir en electricitat"],["Transformador","Eleva la tensió"],["Condensador","El vapor torna a ser aigua"],["Xemeneia","Expulsa els fums"]],e:"Són els components principals d’una central tèrmica convencional."},
+{t:"match",q:"Relaciona cada central amb el seu rendiment màxim aproximat.",pairs:[["Convencional","≈ 35 %"],["Cicle combinat","Fins al 60 %"],["Cogeneració","Fins al 90 %"]],e:"La cogeneració aprofita també la calor que les altres llencen."},
+{t:"mc",q:"Per què una central de cicle combinat té més rendiment?",o:["Els gasos calents de la turbina de gas fan vapor per moure una segona turbina","Perquè crema carbó en lloc de gas","Perquè no necessita condensador","Perquè fa servir urani enriquit"],e:"Els gasos d’escapament (més de 500 °C) s’aprofiten a la caldera de recuperació: la mateixa energia s’aprofita dues vegades."},
+{t:"mc",q:"Què produeix una central de cogeneració?",o:["Electricitat i calor útil alhora","Només calor per a calefacció","Electricitat i hidrogen","Electricitat amb urani"],e:"S’usa en indústries, hospitals i xarxes de calefacció."},
+{t:"tf",q:"Les centrals tèrmiques i les nuclears són, totes dues, centrals termoelèctriques.",a:true,e:"Cert: en totes dues la calor fa vapor que mou una turbina. Només canvia d’on surt la calor."},
+{t:"mc",q:"Quin combustible emet més CO₂ per cada kWh produït?",o:["Carbó","Gas natural","Fuel","Biomassa"],e:"El carbó és el que més CO₂ emet per kWh."},
+{t:"mc",q:"De quin tipus són les principals centrals tèrmiques de Catalunya?",o:["Cicle combinat de gas natural","Carbó","Fuel-oil","Biomassa"],e:"Besòs, Port de Barcelona, Tarragona i Plana del Vent són de cicle combinat."},
+{t:"num",q:"Una central de gas té un rendiment del 40 % i dona una potència útil de 200 MW. Quina potència consumeix?",a:500,u:"MW",h:"P consumida = P útil / η",e:"P = 200 / 0,40 = 500 MW."},
+{t:"num",q:"La central consumeix 500 MW. Quanta energia gasta en 1 hora? Expressa-ho en milions de MJ.",a:1.8,u:"·10⁶ MJ",h:"1 MW = 1 MJ/s i 1 h = 3.600 s",e:"500 MJ/s · 3.600 s = 1.800.000 MJ = 1,8·10⁶ MJ."},
+{t:"num",q:"Per obtenir 1,8·10⁶ MJ cada hora amb gas de Pc = 46 MJ/m³ (CN), quin volum en CN cal cada hora?",a:39130,u:"m³/h",h:"V = Q / Pc",e:"V = 1,8·10⁶ / 46 ≈ 39.130 m³/h (en CN)."},
+{t:"tf",q:"En una central tèrmica convencional es perd aproximadament el 65 % de l’energia, sobretot com a calor.",a:true,e:"Cert: només ≈ 35 % es converteix en electricitat."},
+{t:"mc",q:"Amb què es refreda el vapor al condensador?",o:["Amb aigua d’un riu, del mar o d’una torre de refrigeració","Amb els fums de la xemeneia","Amb l’aire de la cambra de combustió","Amb el combustible fred"],e:"Després, la bomba retorna l’aigua a la caldera: és un circuit tancat."},
+{t:"mc",q:"Quin paper fa a la xarxa una central de cicle combinat?",o:["Cobreix les puntes de consum perquè arrenca ràpid","Dona potència constant 24 h","Només funciona de nit","Emmagatzema l’electricitat sobrant"],e:"Les de base (com la nuclear) funcionen sempre; les de punta s’engeguen quan la demanda puja."}
+]},
+{id:"nuclears",n:"Centrals nuclears",d:"Barri del Reactor",s:"Reactor, PWR i BWR, combustible i accidents",c:"#9d8cff",q:[
+{t:"match",q:"Relaciona cada part del reactor amb la seva funció.",pairs:[["Moderador","Frena els neutrons (aigua, grafit)"],["Refrigerant","S’emporta la calor del nucli"],["Barres de control","Absorbeixen neutrons (bor, cadmi)"],["Blindatge","Formigó i acer que aturen la radiació"],["Vas del reactor","Recipient d’acer que conté el nucli"]],e:"Sense moderador, els neutrons anirien massa ràpid per provocar noves fissions en un reactor tèrmic."},
+{t:"mc",q:"Quin tipus de reactor tenen Ascó I, Ascó II i Vandellòs II?",o:["PWR (aigua a pressió)","BWR (aigua en ebullició)","De neutrons ràpids","SMR (modular petit)"],e:"Totes tres són centrals PWR."},
+{t:"mc",q:"En un reactor BWR, on es forma el vapor?",o:["Dins del mateix reactor","Al generador de vapor","Al condensador","Al pressuritzador"],e:"El vapor va directament a la turbina: no cal generador de vapor."},
+{t:"tf",q:"En un reactor PWR, l’aigua del circuit primari bull dins del reactor.",a:false,e:"Fals: està a pressió (pressuritzador) i no bull. El vapor es fa al circuit secundari."},
+{t:"mc",q:"Quin inconvenient té el reactor BWR?",o:["El vapor que arriba a la turbina és lleugerament radioactiu","Necessita sodi líquid","Emet molt CO₂","No té barres de control"],e:"És més senzill, però el vapor ha passat pel nucli."},
+{t:"mc",q:"Quina central espanyola és de tipus BWR?",o:["Cofrents","Ascó I","Ascó II","Vandellòs II"],e:"Cofrents (València)."},
+{t:"mc",q:"Quin percentatge de l’electricitat produïda a Catalunya el 2022 va ser nuclear?",o:["56 %","20 %","35 %","85 %"],e:"Un 56 %, d’Ascó I, Ascó II i Vandellòs II."},
+{t:"ord",q:"Ordena les etapes del cicle del combustible nuclear (cicle obert).",items:["Mineria","Enriquiment","Fabricació de pastilles i barres","Central nuclear","Combustible gastat a les piscines","Emmagatzematge geològic profund"],e:"A Espanya no es reprocessa: és un cicle obert."},
+{t:"tf",q:"Avui, a Espanya, el combustible nuclear gastat es reprocessa.",a:false,e:"Fals: es guarda a les piscines de la central i en magatzems temporals."},
+{t:"mc",q:"Quin refrigerant fa servir un reactor de neutrons ràpids?",o:["Sodi líquid","Aigua","Diòxid de carboni","Aire"],e:"No té moderador i pot generar més combustible del que gasta (reactor reproductor)."},
+{t:"mc",q:"Fins a quina potència arriben els petits reactors modulars (SMR)?",o:["Uns 300 MW","Uns 3.000 MW","Uns 30 kW","Uns 10.000 MW"],e:"Es fabriquen en mòduls i es munten al lloc; molts encara estan en desenvolupament."},
+{t:"cls",q:"Classifica cada fet en l’accident corresponent.",cats:["Txernòbil","Fukushima"],items:[["26 d’abril de 1986",0],["Explosió durant una prova",0],["Zona d’exclusió de 30 km",0],["11 de març de 2011",1],["Terratrèmol i tsunami",1],["Fusió de tres nuclis",1],["Més de 100.000 evacuats",1]],e:"Tots dos són de nivell 7, el màxim de l’escala INES."},
+{t:"tf",q:"Txernòbil i Fukushima són tots dos de nivell 7, el màxim de l’escala INES.",a:true,e:"Cert."},
+{t:"num",q:"Una central nuclear de 1.000 MW funciona 320 dies a l’any amb rendiment 32 %. Quina massa es converteix en energia cada any?",data:"E elèctrica = P · t · E nuclear = E elèctrica / η · m = E / c² (c = 3·10⁸ m/s)",a:.96,tol:.03,u:"kg",h:"E = 10⁹ W · 320·24·3.600 s; divideix per 0,32 i per c²",e:"E elèctrica = 2,76·10¹⁶ J · E nuclear = 8,64·10¹⁶ J · m = 8,64·10¹⁶ / 9·10¹⁶ ≈ 0,96 kg."},
+{t:"num",q:"En fissionar 1 kg d’U-235 desapareixen 0,68 g de massa. Quanta energia és? Expressa-ho en ×10¹³ J.",a:6.12,tol:.03,u:"·10¹³ J",h:"E = m·c², amb m en kg",e:"E = 0,68·10⁻³ · (3·10⁸)² ≈ 6,1·10¹³ J."},
+{t:"mc",q:"Quina proporció d’U-235 té l’urani enriquit dels reactors?",o:["3–4 %","0,7 %","50 %","90 %"],e:"L’enriquiment separa isòtops per passar del 0,7 % al 3–4 %."}
+]},
+{id:"medi",n:"Economia i medi ambient",d:"Parc de l’Aire Net",s:"Geopolítica, contaminació i alternatives",c:"#6fe3a5",q:[
+{t:"match",q:"Relaciona cada impacte amb la seva causa.",pairs:[["Efecte hivernacle","CO₂ que reté la calor a l’atmosfera"],["Pluja àcida","Òxids de N i S que es tornen àcids"],["Boires fotoquímiques","Gasos que reaccionen amb la llum solar"],["Contaminació radioactiva","Residus nuclears i accidents"]],e:"Són els quatre grans impactes de l’ús de l’energia."},
+{t:"match",q:"Relaciona cada gas amb l’àcid que forma a l’atmosfera.",pairs:[["SO₂","H₂SO₄ (àcid sulfúric)"],["NO₂","HNO₃ (àcid nítric)"]],e:"Tots dos es dipositen i malmeten boscos, llacs i edificis."},
+{t:"mc",q:"Què és la deposició seca dels contaminants àcids?",o:["Es dipositen directament, sense pluja ni neu","Cauen amb la pluja i la neu","S’absorbeixen als núvols","Es transformen en CO₂"],e:"La deposició humida és la que arriba amb la pluja o la neu."},
+{t:"tf",q:"Les centrals nuclears no emeten CO₂ mentre funcionen.",a:true,e:"Cert; el seu impacte és sobretot radioactiu i tèrmic."},
+{t:"cls",q:"Classifica cada impacte segons el tipus de central.",cats:["Tèrmica","Nuclear"],items:[["CO₂ i efecte hivernacle",0],["SO₂ i NOₓ",0],["Partícules als fums",0],["Residus radioactius",1],["Emissions radioactives",1],["Cap CO₂ en funcionar",1]],e:"Tèrmiques: contaminació atmosfèrica. Nuclears: radioactivitat i residus."},
+{t:"mc",q:"A l’escenari de zero emissions netes per al 2050 (AIE), d’on vindria la major part de l’energia?",o:["De renovables i nuclear","De carbó i gas natural","Del petroli","Només de l’hidrogen"],e:"La demanda d’electricitat es multiplicaria per més de dos i l’hidrogen hi tindria un paper important."},
+{t:"mc",q:"Quina és la primera font d’emissions de CO₂ del món?",o:["Carbó","Gas natural","Urani","Petroli"],e:"El carbó és el fòssil amb més reserves i també el que més CO₂ emet."},
+{t:"mc",q:"On són 3/4 dels dipòsits aprofitables de carbó?",o:["EUA, antiga URSS i Xina","Orient Mitjà","Europa occidental","Amèrica del Sud"],e:"El repartiment desigual dels recursos dona pes geopolític a qui en té."},
+{t:"mc",q:"A quina energia equival 1 tep (tona equivalent de petroli)?",o:["≈ 41,9 GJ","≈ 4,18 kJ","≈ 159 L","≈ 1 MWh"],e:"1 tep ≈ 41,9 GJ ≈ 10⁷ kcal."},
+{t:"ord",q:"Ordena el resum de la unitat en tres passos.",items:["Depenem de fonts no renovables","L’ús irracional provoca greus problemes","Calen alternatives"],e:"Punt de partida → problemes → alternatives."},
+{t:"cls",q:"Classifica: és un problema o una alternativa?",cats:["Problema","Alternativa"],items:[["Esgotament de reserves",0],["Efecte hivernacle",0],["Pluja àcida",0],["Boires fotoquímiques",0],["Consum racional",1],["Augment dels rendiments",1],["Ús de fonts renovables",1]],e:"Davant dels problemes, calen consum racional, més rendiment i renovables."},
+{t:"tf",q:"Els jaciments de combustibles fòssils i d’urani estan repartits de manera uniforme pel planeta.",a:false,e:"Fals: estan molt mal repartits, i qui no en té depèn de les importacions."},
+{t:"mc",q:"Quina mesura redueix les emissions de SO₂ de les centrals tèrmiques?",o:["La dessulfuració dels combustibles","L’enriquiment de l’urani","El craqueig","Les barres de control"],e:"També ajuden la gasificació del carbó i les centrals de cicle combinat."},
+{t:"tf",q:"A l’escenari 2050 de l’AIE, la demanda d’electricitat es multiplicaria per més de dos.",a:true,e:"Cert: l’electrificació és clau per reduir emissions."}
+]}
+];
+const BOSS={id:"boss",n:"Repte final: l’apagada",d:"Tota la ciutat",c:"#ff7a4d"};
+const TYPE={mc:"Tria la resposta",tf:"Cert o fals",num:"Càlcul",ord:"Ordena",match:"Relaciona",cls:"Classifica"};
+const PTS={mc:100,tf:80,num:150,ord:130,match:130,cls:130};
+const TIME={mc:30,tf:20,num:120,ord:60,match:75,cls:75};
+const RANKS=[[0,"Aprenent d’energia"],[1500,"Operari/ària de central"],[4000,"Tècnic/a de planta"],[8000,"Enginyer/a energètic/a"],[14000,"Cap de la xarxa"]];
+const BADGES=[
+{id:"first",n:"Primer interruptor",d:"Supera una missió"},
+{id:"perfect",n:"Rendiment 100 %",d:"Missió sense cap error"},
+{id:"s5",n:"Reacció en cadena",d:"Ratxa de 5 encerts"},
+{id:"s10",n:"Massa crítica",d:"Ratxa de 10 encerts"},
+{id:"calc",n:"Calculista",d:"10 càlculs correctes"},
+{id:"all",n:"Ciutat encesa",d:"Totes les missions superades"},
+{id:"full",n:"Llum plena",d:"21 estrelles"},
+{id:"boss",n:"Sense apagades",d:"Supera el repte final"}
+];
+
+/* ================= ESTAT ================= */
+const KEY="encen-ciutat-v1";
+let S={name:"",xp:0,stars:{},badges:[],calc:0,best:0,boss:false,sound:true};
+try{const d=JSON.parse(localStorage.getItem(KEY)||"null");if(d)S=Object.assign(S,d)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const fmt=n=>Math.round(n).toLocaleString("ca-ES");
+const totalStars=()=>LV.reduce((s,l)=>s+(S.stars[l.id]||0),0);
+
+/* ================= SO ================= */
+let AC=null;
+function tone(f,d,type,when){if(!S.sound)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+(when||0);o.type=type||"sine";o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.18,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d+.05)}catch(e){}}
+const sOk=()=>{tone(660,.12,"triangle");tone(990,.18,"triangle",.1)};
+const sKo=()=>tone(160,.3,"sawtooth");
+const sWin=()=>[523,659,784,1047].forEach((f,i)=>tone(f,.25,"triangle",i*.12));
+function drawSound(){$("sound").innerHTML=S.sound?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>'}
+
+/* ================= CIUTAT ================= */
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function drawCity(){
+  const r=rng(7),W=1200,H=380,G=H-26;let s=`<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b0918"/><stop offset=".7" stop-color="#231a3d"/><stop offset="1" stop-color="#3b2550"/></linearGradient><radialGradient id="mn"><stop offset="0" stop-color="#fff6d8"/><stop offset=".35" stop-color="#ffe7a3" stop-opacity=".5"/><stop offset="1" stop-color="#ffe7a3" stop-opacity="0"/></radialGradient><filter id="gl"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><rect width="${W}" height="${H}" fill="url(#sk)"/>`;
+  for(let i=0;i<70;i++)s+=`<circle cx="${(r()*W).toFixed(0)}" cy="${(r()*H*.5).toFixed(0)}" r="${(r()*1.3+.3).toFixed(1)}" fill="#fff" opacity="${(r()*.6+.2).toFixed(2)}"/>`;
+  s+=`<circle cx="1040" cy="70" r="90" fill="url(#mn)"/><circle cx="1040" cy="70" r="26" fill="#fff3cf"/>`;
+  // muntanyes llunyanes
+  s+=`<path d="M0 ${G-90} L120 ${G-140} L260 ${G-95} L420 ${G-160} L560 ${G-100} L720 ${G-150} L880 ${G-92} L1020 ${G-145} L1200 ${G-100} V${H} H0Z" fill="#1c1530"/>`;
+  const done=LV.filter(l=>(S.stars[l.id]||0)>0).length;
+  LV.forEach((l,i)=>{
+    const st=S.stars[l.id]||0,frac=st?st/3:.05,x0=14+i*168,ws=[46,58,42],gap=6;let x=x0;
+    ws.forEach((w,k)=>{
+      const h=110+Math.floor(r()*190),y=G-h;
+      s+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#161126" stroke="#2c2446"/>`;
+      if(k===1&&r()>.4)s+=`<rect x="${x+w/2-1}" y="${y-22}" width="2" height="22" fill="#2c2446"/><circle cx="${x+w/2}" cy="${y-24}" r="3" fill="${st?l.c:"#3a3158"}" class="${st?"beacon":""}"/>`;
+      for(let yy=y+10;yy<G-12;yy+=16)for(let xx=x+6;xx<x+w-8;xx+=12){
+        const on=r()<frac;s+=`<rect class="win" x="${xx}" y="${yy}" width="7" height="9" rx="1" fill="${on?(r()>.8?l.c:"#ffd23f"):"#2b2442"}" ${on?'filter="url(#gl)"':""}/>`;}
+      x+=w+gap;
+    });
+  });
+  // central elèctrica del repte final
+  const px=1185;s+=`<path d="M${px-30} ${G} L${px-18} ${G-150} L${px-6} ${G} Z" fill="none" stroke="${S.boss?"#ffd23f":"#3a3158"}" stroke-width="2"/><path d="M${px-26} ${G-60} H${px-10} M${px-24} ${G-100} H${px-12}" stroke="${S.boss?"#ffd23f":"#3a3158"}" stroke-width="2"/><circle cx="${px-18}" cy="${G-154}" r="4" fill="${S.boss?"#ff7a4d":"#3a3158"}" class="${S.boss?"beacon":""}"/>`;
+  s+=`<rect y="${G}" width="${W}" height="26" fill="#0f0c1a"/><rect y="${G}" width="${W}" height="2" fill="${done?"#ffd23f":"#2c2446"}" opacity="${done/7*.8+.2}"/>`;
+  $("sky").innerHTML=s;
+  const ts=totalStars();
+  $("capT").textContent=S.boss?"Ciutat rescatada de l’apagada!":ts===0?"La ciutat és a les fosques":ts===21?"Tota la ciutat brilla":`${done} de 7 barris amb llum`;
+  $("capP").textContent=S.boss?"Has superat el repte final. Pots continuar millorant les estrelles de cada barri.":"Supera missions per encendre cada barri. Amb 3 estrelles, el barri brilla del tot.";
+}
+
+/* ================= PANTALLA D’INICI ================= */
+const starSvg=(on,sz)=>`<svg viewBox="0 0 24 24" width="${sz||24}" height="${sz||24}"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.2l7.1-.6z" fill="${on?"#ffd23f":"#2b2442"}" stroke="${on?"#ffd23f":"#3a3158"}"/></svg>`;
+const badgeSvg=(got,i)=>`<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="${got?"#2a2342":"#1e1930"}" stroke="${got?"#ffd23f":"#3a3158"}" stroke-width="3"/><path d="${["M26 10 L16 27 h8 l-2 11 l10 -17 h-8z","M14 25 l7 7 l13 -15","M24 12a6 6 0 1 1 0 .1M14 30a4 4 0 1 1 0 .1M34 30a4 4 0 1 1 0 .1","M24 10a14 14 0 1 1 -.1 0M24 17a7 7 0 1 1 -.1 0","M15 15h18v18h-18zM20 22h8M20 27h5","M10 34h28M14 34v-10h6v10M24 34v-16h6v16","M24 9l4.5 9 10 1.5-7.2 7 1.7 10-9-4.7-9 4.7 1.7-10-7.2-7 10-1.5z","M24 9v10M14 20a12 12 0 1 0 20 0"][i]}" fill="none" stroke="${got?"#ffd23f":"#5a5078"}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+function home(){
+  $("pname").value=S.name||"";
+  const rk=RANKS.filter(r=>S.xp>=r[0]).pop(),nx=RANKS.find(r=>r[0]>S.xp);
+  $("rank").textContent=rk[1];$("xp").textContent=fmt(S.xp)+" XP";
+  $("xpfill").style.width=nx?((S.xp-rk[0])/(nx[0]-rk[0])*100)+"%":"100%";
+  $("stars").textContent=totalStars()+"/21";$("bstreak").textContent=S.best;
+  const done=LV.filter(l=>(S.stars[l.id]||0)>0).length,open=done>=3;
+  $("levels").innerHTML=LV.map((l,i)=>{const st=S.stars[l.id]||0;return`<button class="card" style="--c:${l.c}" data-l="${i}"><span class="tag">Missió ${i+1} · ${l.d}</span><h3>${l.n}</h3><p>${l.s}</p><div class="lights">${[0,1,2].map(k=>`<i class="${k<st?"on":""}"></i>`).join("")}</div></button>`}).join("")+
+  `<button class="card boss ${open?"":"locked"}" data-l="boss"><span class="tag">Missió final · ${BOSS.d}</span><h3>${BOSS.n}</h3><p>14 preguntes barrejades contra rellotge. Apaga l’apagada abans de quedar-te sense vides.</p>${open?`<span class="tag">${S.boss?"Superat":"Disponible"}</span>`:`<span class="lock">Supera 3 missions per desbloquejar-lo (${done}/3)</span>`}</button>`;
+  $("badges").innerHTML=BADGES.map((b,i)=>{const g=S.badges.includes(b.id);return`<div class="badge ${g?"got":""}">${badgeSvg(g,i)}<div><b>${b.n}</b><small>${b.d}</small></div></div>`}).join("");
+  $("bcount").textContent=`${S.badges.length} de ${BADGES.length} aconseguides`;
+  drawCity();
+}
+
+/* ================= JOC ================= */
+let R=null,tmr=null;
+function start(key){
+  const boss=key==="boss";
+  if(boss&&LV.filter(l=>(S.stars[l.id]||0)>0).length<3){modal("Encara no","Supera almenys 3 missions per obrir el repte final.","D’acord",null);return}
+  const lv=boss?BOSS:LV[key];
+  let qs=boss?shuf(LV.flatMap(l=>l.q)).slice(0,14):shuf(lv.q).slice(0,8);
+  R={boss,lv,qs,i:0,hearts:boss?4:3,max:boss?4:3,score:0,streak:0,wrong:0,ok:0,hp:10,newB:[]};
+  $("home").classList.add("hidden");$("game").classList.remove("hidden");
+  $("gTitle").textContent=lv.n;$("bossbar").classList.toggle("hidden",!boss);$("timerBox").classList.toggle("hidden",!boss);
+  scrollTo(0,0);renderQ();
+}
+function hud(){
+  $("hearts").innerHTML=Array.from({length:R.max},(_,i)=>`<svg viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z" fill="${i<R.hearts?"#ff5c7a":"#2b2442"}"/></svg>`).join("");
+  $("gStreak").textContent="Ratxa "+R.streak+(R.streak>=2?" · ×"+mult().toFixed(2).replace(".",","):"");
+  $("gStreak").classList.toggle("hot",R.streak>=3);
+  $("gScore").textContent=fmt(R.score)+" XP";
+  $("gProg").style.width=(R.i/R.qs.length*100)+"%";
+  if(R.boss)$("bossHP").style.width=(R.hp/10*100)+"%";
+}
+const mult=()=>1+Math.min(R.streak,4)*.25;
+
+function renderQ(){
+  hud();R.done=false;R.hint=false;const q=R.qs[R.i],st=$("stage");
+  let h=`<div class="qcard" id="qc"><div class="qtype">${TYPE[q.t]} · Pregunta ${R.i+1} de ${R.qs.length}</div><p class="qtext">${q.q}</p>${q.data?`<div class="data">${q.data}</div>`:""}<div id="area"></div><div class="actions" id="acts"></div><div class="fb" id="fb"></div></div>`;
+  st.innerHTML=h;const A=$("area"),ac=$("acts");
+  if(q.t==="mc"){
+    const o=shuf(q.o.map((t,k)=>({t,ok:k===0})));
+    A.innerHTML=`<div class="opts">${o.map((x,k)=>`<button class="opt" data-k="${k}"><kbd>${k+1}</kbd><span>${x.t}</span></button>`).join("")}</div>`;
+    A.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{if(R.done)return;const x=o[+b.dataset.k];A.querySelectorAll(".opt").forEach((bb,k)=>{bb.disabled=true;if(o[k].ok)bb.classList.add("ok")});if(!x.ok)b.classList.add("ko");answer(x.ok,"Resposta correcta: "+q.o[0])});
+  }else if(q.t==="tf"){
+    A.innerHTML=`<div class="opts tf"><button class="opt" data-v="1"><kbd>1</kbd><span>Cert</span></button><button class="opt" data-v="0"><kbd>2</kbd><span>Fals</span></button></div>`;
+    A.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{if(R.done)return;const v=b.dataset.v==="1",ok=v===q.a;A.querySelectorAll(".opt").forEach(bb=>{bb.disabled=true;if((bb.dataset.v==="1")===q.a)bb.classList.add("ok")});if(!ok)b.classList.add("ko");answer(ok,"És "+(q.a?"cert":"fals")+".")});
+  }else if(q.t==="num"){
+    A.innerHTML=`<form class="numrow" id="nf"><input id="nin" inputmode="decimal" autocomplete="off" placeholder="El teu resultat" aria-label="Resultat"><span class="unit">${q.u||""}</span></form><p id="hintTxt" class="data hidden" style="margin-top:12px"></p>`;
+    ac.innerHTML=`<button class="btn main" id="chk">Comprova</button><button class="btn" id="hintB">Pista (meitat de punts)</button><button class="btn" id="fB">Formulari</button>`;
+    const go=e=>{e&&e.preventDefault();if(R.done)return;const v=$("nin").value.trim();if(!v){$("nin").focus();return}const ok=numOk(v,q);$("nin").disabled=true;ac.innerHTML="";answer(ok,"Resultat: "+String(q.a).replace(".",",")+" "+(q.u||""),true)};
+    $("nf").onsubmit=go;$("chk").onclick=go;
+    $("hintB").onclick=()=>{R.hint=true;const t=$("hintTxt");t.textContent="Pista: "+q.h;t.classList.remove("hidden");$("hintB").disabled=true};
+    $("fB").onclick=openF;setTimeout(()=>$("nin")&&$("nin").focus(),50);
+  }else if(q.t==="ord"){
+    let pool=shuf(q.items),ans=[];while(pool.join()===q.items.join()&&q.items.length>1)pool=shuf(q.items);
+    const draw=()=>{A.innerHTML=`<div class="zone-l">Toca els elements en l’ordre correcte</div><div class="chips">${pool.map((t,k)=>`<button class="ch" data-p="${k}">${t}</button>`).join("")||'<span style="color:var(--mute);padding:8px">Tots col·locats</span>'}</div><div class="zone-l">La teva seqüència (toca per treure)</div><ol class="ordl">${ans.map((t,k)=>`<li><button class="ch" data-a="${k}">${t}</button></li>`).join("")}</ol>`;
+      A.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{if(R.done)return;ans.push(pool.splice(+b.dataset.p,1)[0]);draw()});
+      A.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{if(R.done)return;pool.push(ans.splice(+b.dataset.a,1)[0]);draw()});
+      $("chk").disabled=pool.length>0};
+    ac.innerHTML=`<button class="btn main" id="chk" disabled>Comprova</button>`;draw();
+    $("chk").onclick=()=>{if(R.done)return;R.done=true;A.querySelectorAll("[data-a]").forEach((b,k)=>b.classList.add(ans[k]===q.items[k]?"ok":"ko"));const ok=ans.join("|")===q.items.join("|");ac.innerHTML="";R.done=false;answer(ok,"Ordre correcte: "+q.items.join(" → "))};
+  }else if(q.t==="match"){
+    const L=q.pairs.map(p=>p[0]),Rr=shuf(q.pairs.map(p=>p[1]));let pick=null;const link={};
+    const draw=()=>{const used=Object.values(link);
+      A.innerHTML=`<div class="zone-l">Toca un element de l’esquerra i després la seva parella</div><div class="match"><div class="col">${L.map((t,k)=>`<button class="ch ${pick===k?"sel":""}" data-l="${k}"><i>${link[k]!==undefined?k+1:""}</i>${t}</button>`).join("")}</div><div class="col">${Rr.map((t,k)=>{const o=Object.keys(link).find(x=>link[x]===k);return`<button class="ch" data-r="${k}"><i>${o!==undefined?+o+1:""}</i>${t}</button>`}).join("")}</div></div>`;
+      A.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{if(R.done)return;const k=+b.dataset.l;if(link[k]!==undefined){delete link[k];pick=k}else pick=pick===k?null:k;draw()});
+      A.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{if(R.done)return;const k=+b.dataset.r;const o=Object.keys(link).find(x=>link[x]===k);if(o!==undefined)delete link[o];if(pick!==null){link[pick]=k;pick=null}draw()});
+      $("chk").disabled=Object.keys(link).length<L.length};
+    ac.innerHTML=`<button class="btn main" id="chk" disabled>Comprova</button>`;draw();
+    $("chk").onclick=()=>{let ok=true;A.querySelectorAll("[data-l]").forEach(b=>{const k=+b.dataset.l,g=Rr[link[k]]===q.pairs[k][1];b.classList.add(g?"ok":"ko");if(!g)ok=false});ac.innerHTML="";answer(ok,"Parelles: "+q.pairs.map(p=>p[0]+" → "+p[1]).join(" · "))};
+  }else if(q.t==="cls"){
+    let pool=shuf(q.items.map((x,k)=>k)),pick=null;const where={};
+    const draw=()=>{
+      A.innerHTML=`<div class="zone-l">Toca un element i després la categoria on va</div><div class="chips">${pool.map(k=>`<button class="ch ${pick===k?"sel":""}" data-i="${k}">${q.items[k][0]}</button>`).join("")||'<span style="color:var(--mute);padding:8px">Tots classificats</span>'}</div><div class="buckets">${q.cats.map((c,ci)=>`<div class="bucket ${pick!==null?"armed":""}" data-c="${ci}" role="button" tabindex="0"><h4>${c}</h4><div class="chips">${Object.keys(where).filter(k=>where[k]===ci).map(k=>`<button class="ch" data-b="${k}">${q.items[k][0]}</button>`).join("")}</div></div>`).join("")}</div>`;
+      A.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{if(R.done)return;const k=+b.dataset.i;pick=pick===k?null:k;draw()});
+      A.querySelectorAll("[data-c]").forEach(b=>{const put=()=>{if(R.done||pick===null)return;where[pick]=+b.dataset.c;pool=pool.filter(x=>x!==pick);pick=null;draw()};b.onclick=put;b.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();put()}}});
+      A.querySelectorAll("[data-b]").forEach(b=>b.onclick=e=>{e.stopPropagation();if(R.done)return;const k=+b.dataset.b;delete where[k];pool.push(k);draw()});
+      $("chk").disabled=pool.length>0};
+    ac.innerHTML=`<button class="btn main" id="chk" disabled>Comprova</button>`;draw();
+    $("chk").onclick=()=>{let bad=[];A.querySelectorAll("[data-b]").forEach(b=>{const k=+b.dataset.b,g=where[k]===q.items[k][1];b.classList.add(g?"ok":"ko");if(!g)bad.push(q.items[k][0]+" → "+q.cats[q.items[k][1]])});ac.innerHTML="";answer(!bad.length,bad.length?"Mal classificats: "+bad.join(" · "):"")};
+  }
+  if(R.boss)startTimer(TIME[q.t]);
+}
+function numOk(v,q){
+  v=v.replace(/\s/g,"").replace(/[^\d.,\-]/g,"");const c=[];
+  if(v.includes(",")){c.push(parseFloat(v.replace(/\./g,"").replace(",",".")))}
+  else{c.push(parseFloat(v));if(/^\d{1,3}(\.\d{3})+$/.test(v))c.push(parseFloat(v.replace(/\./g,"")))}
+  const tol=q.tol===undefined?.02:q.tol;
+  return c.some(x=>isFinite(x)&&(tol===0?Math.abs(x-q.a)<1e-9:Math.abs(x-q.a)<=Math.abs(q.a)*tol+1e-9));
+}
+function startTimer(sec){
+  clearInterval(tmr);const bar=$("timerBar"),t0=Date.now();bar.style.width="100%";
+  tmr=setInterval(()=>{const f=1-(Date.now()-t0)/(sec*1000);bar.style.width=Math.max(0,f*100)+"%";if(f<=0){clearInterval(tmr);if(!R.done){$("area").querySelectorAll("button,input").forEach(b=>b.disabled=true);$("acts").innerHTML="";const q=R.qs[R.i];answer(false,"S’ha acabat el temps. "+solText(q))}}},200);
+}
+function solText(q){return q.t==="mc"?"Resposta correcta: "+q.o[0]:q.t==="tf"?"És "+(q.a?"cert":"fals")+".":q.t==="num"?"Resultat: "+String(q.a).replace(".",",")+" "+(q.u||""):q.t==="ord"?"Ordre correcte: "+q.items.join(" → "):q.t==="match"?"Parelles: "+q.pairs.map(p=>p[0]+" → "+p[1]).join(" · "):"Classificació: "+q.cats.map((c,ci)=>c+": "+q.items.filter(x=>x[1]===ci).map(x=>x[0]).join(", ")).join(" · ")}
+function answer(ok,sol,isNum){
+  if(R.done)return;R.done=true;clearInterval(tmr);const q=R.qs[R.i];let gain=0;
+  if(ok){gain=Math.round(PTS[q.t]*mult()*(R.hint?.5:1)*(R.boss?1.5:1));R.score+=gain;R.streak++;R.ok++;if(R.boss)R.hp--;if(q.t==="num")S.calc++;
+    if(R.streak>S.best)S.best=R.streak;if(R.streak>=5)award("s5");if(R.streak>=10)award("s10");if(S.calc>=10)award("calc");sOk()}
+  else{R.streak=0;R.wrong++;R.hearts--;sKo();$("qc").classList.add("shake")}
+  hud();
+  const last=R.boss?(R.hp<=0||R.hearts<=0||R.i===R.qs.length-1):(R.hearts<=0||R.i===R.qs.length-1);
+  const fb=$("fb");fb.className="fb show "+(ok?"ok":"ko");
+  fb.innerHTML=`<h3>${ok?(R.streak>=3?"Correcte! Ratxa de "+R.streak:"Correcte!")+" +"+gain+" XP":"Incorrecte"}</h3>${!ok&&sol?`<p class="sol">${sol}</p>`:""}<p>${q.e}</p><div class="actions"><button class="btn main" id="next">${last?"Veure resultat":"Següent"}</button></div>`;
+  $("next").onclick=()=>{if(last)end();else{R.i++;renderQ()}};
+  setTimeout(()=>{$("next")&&$("next").focus({preventScroll:true});fb.scrollIntoView({block:"nearest",behavior:"smooth"})},60);
+  save();
+}
+function award(id){if(!S.badges.includes(id)){S.badges.push(id);R&&R.newB.push(id)}}
+function end(){
+  clearInterval(tmr);hud();$("gProg").style.width="100%";
+  let win,stars=0,title,msg;
+  if(R.boss){win=R.hp<=0;if(win){S.boss=true;award("boss")}title=win?"Has vençut l’apagada!":"Apagada general";msg=win?`Has encertat ${R.ok} preguntes i la xarxa torna a funcionar.`:`Et queden ${R.hp} punts d’apagada. Repassa les missions i torna-ho a provar.`}
+  else{win=R.hearts>0;stars=win?3-R.wrong:0;const prev=S.stars[R.lv.id]||0;if(stars>prev)S.stars[R.lv.id]=stars;
+    if(win)award("first");if(win&&R.wrong===0)award("perfect");if(LV.every(l=>(S.stars[l.id]||0)>0))award("all");if(totalStars()===21)award("full");
+    title=win?(stars===3?"Barri il·luminat!":stars===2?"Molt bé!":"Superat, per poc!"):"T’has quedat sense vides";
+    msg=win?`${R.ok} de ${R.qs.length} encerts. ${stars>prev?"Nou rècord d’estrelles per a "+R.lv.d+".":"El teu rècord en aquesta missió és de "+prev+" estrelles."}`:"El barri continua a les fosques. Llegeix les explicacions i torna-ho a intentar: les preguntes canvien cada vegada."}
+  S.xp+=R.score;save();
+  const nb=R.newB.map(id=>{const i=BADGES.findIndex(b=>b.id===id);return`<div class="badge got">${badgeSvg(true,i)}<div><b>${BADGES[i].n}</b><small>Nova insígnia</small></div></div>`}).join("");
+  $("stage").innerHTML=`<div class="qcard end"><div class="qtype">${R.lv.n}</div>${R.boss?"":`<div class="bigstars">${[0,1,2].map(k=>starSvg(k<stars,64)).join("")}</div>`}<h2>${title}</h2><p>${msg}</p><p class="num-f" style="color:var(--volt);font-size:24px">+${fmt(R.score)} XP</p>${nb?`<div class="new">${nb}</div>`:""}<div class="actions"><button class="btn main" id="again">Torna-ho a jugar</button><button class="btn" id="back">Torna a la ciutat</button></div></div>`;
+  $("again").onclick=()=>start(R.boss?"boss":LV.indexOf(R.lv));$("back").onclick=goHome;
+  if(win){sWin();confetti()}
+}
+function goHome(){clearInterval(tmr);R=null;$("game").classList.add("hidden");$("home").classList.remove("hidden");home();scrollTo(0,0)}
+
+/* ================= EXTRES ================= */
+function openF(){$("drawer").classList.remove("hidden");$("closeF").focus()}
+function modal(t,p,okT,fn){$("mT").textContent=t;$("mP").textContent=p;$("mOk").textContent=okT;$("mNo").classList.toggle("hidden",!fn);$("modal").classList.remove("hidden");$("mOk").onclick=()=>{$("modal").classList.add("hidden");fn&&fn()};$("mNo").onclick=()=>$("modal").classList.add("hidden");$("mOk").focus()}
+function confetti(){
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  const c=$("fx"),x=c.getContext("2d");c.width=innerWidth;c.height=innerHeight;
+  const P=Array.from({length:140},()=>({x:Math.random()*c.width,y:-20-Math.random()*c.height*.4,vx:(Math.random()-.5)*3,vy:2+Math.random()*4,r:Math.random()*6,col:["#ffd23f","#ff7a4d","#4fe0a0","#9d8cff","#7ee0ff"][Math.floor(Math.random()*5)],a:Math.random()*6}));
+  let f=0;(function loop(){x.clearRect(0,0,c.width,c.height);P.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.a+=.1;x.save();x.translate(p.x,p.y);x.rotate(p.a);x.fillStyle=p.col;x.fillRect(-4,-2,8,4+p.r/2);x.restore()});if(++f<170)requestAnimationFrame(loop);else x.clearRect(0,0,c.width,c.height)})();
+}
+
+$("levels").onclick=e=>{const b=e.target.closest("[data-l]");if(b)start(b.dataset.l==="boss"?"boss":+b.dataset.l)};
+$("pname").oninput=e=>{S.name=e.target.value.slice(0,24);save()};
+$("sound").onclick=()=>{S.sound=!S.sound;save();drawSound();if(S.sound)sOk()};
+$("openF").onclick=openF;$("closeF").onclick=()=>$("drawer").classList.add("hidden");
+$("drawer").onclick=e=>{if(e.target.id==="drawer")$("drawer").classList.add("hidden")};
+$("quit").onclick=()=>modal("Vols sortir de la missió?","Perdràs el progrés d’aquesta partida (els XP ja guanyats no es desen).","Surt",goHome);
+$("reset").onclick=()=>modal("Esborrar tot el progrés?","Es perdran els XP, les estrelles i les insígnies desades en aquest navegador.","Esborra",()=>{S={name:S.name,xp:0,stars:{},badges:[],calc:0,best:0,boss:false,sound:S.sound};save();home()});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){$("drawer").classList.add("hidden");$("modal").classList.add("hidden");return}
+  if(!R||document.activeElement.tagName==="INPUT")return;
+  if(/^[1-4]$/.test(e.key)&&!R.done){const b=document.querySelectorAll("#area .opt")[+e.key-1];if(b)b.click()}
+});
+drawSound();home();
+}
+</script>
+</body>
+</html>
